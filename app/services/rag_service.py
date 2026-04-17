@@ -1,15 +1,13 @@
 from app.config import Config
-from app.services.embedding_service import EmbeddingService
-from app.services.vector_store_service import VectorStoreService
 from app.utils.text_utils import keyword_overlap_score, split_sentences
 
 
 class RagService:
-    def __init__(self, embedding_service: EmbeddingService, vector_store: VectorStoreService) -> None:
+    def __init__(self, embedding_service, vector_store):
         self.embedding_service = embedding_service
         self.vector_store = vector_store
 
-    def retrieve(self, query: str, top_k: int | None = None) -> list[dict]:
+    def retrieve(self, query, top_k=None):
         if not query.strip():
             return []
 
@@ -17,7 +15,7 @@ class RagService:
         limit = top_k or Config.DEFAULT_TOP_K
         return self.vector_store.search(query_embedding, top_k=limit)
 
-    def answer_question(self, question: str, top_k: int | None = None) -> dict:
+    def answer_question(self, question, top_k=None):
         retrieved = self.retrieve(question, top_k=top_k)
         if not retrieved:
             return {
@@ -25,7 +23,7 @@ class RagService:
                 "contexts": [],
             }
 
-        ranked_sentences: list[tuple[float, str]] = []
+        ranked_sentences = []
         for item in retrieved:
             text = item.get("text", "")
             for sentence in split_sentences(text):

@@ -10,13 +10,13 @@ STOPWORDS = {
 }
 
 
-def normalize_text(text: str) -> str:
+def normalize_text(text):
     text = text.replace("\u00a0", " ")
     text = re.sub(r"\s+", " ", text)
     return text.strip()
 
 
-def split_sentences(text: str) -> list[str]:
+def split_sentences(text):
     cleaned = normalize_text(text)
     if not cleaned:
         return []
@@ -24,12 +24,12 @@ def split_sentences(text: str) -> list[str]:
     return [part.strip() for part in parts if len(part.strip()) > 25]
 
 
-def extract_keywords(text: str, limit: int = 12) -> list[str]:
+def extract_keywords(text, limit=12):
     words = re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", text.lower())
     filtered = [w for w in words if w not in STOPWORDS]
     ranked = Counter(filtered).most_common(limit * 2)
 
-    keywords: list[str] = []
+    keywords = []
     for word, _ in ranked:
         if word not in keywords:
             keywords.append(word)
@@ -38,7 +38,7 @@ def extract_keywords(text: str, limit: int = 12) -> list[str]:
     return keywords
 
 
-def keyword_overlap_score(text: str, query: str) -> float:
+def keyword_overlap_score(text, query):
     text_words = set(re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", text.lower()))
     query_words = set(re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", query.lower()))
 

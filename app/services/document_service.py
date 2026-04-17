@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from pypdf import PdfReader
 
 from app.config import Config
@@ -7,15 +5,15 @@ from app.utils.text_utils import normalize_text
 
 
 class DocumentService:
-    def __init__(self) -> None:
+    def __init__(self):
         self.upload_dir = Config.UPLOAD_DIR
 
-    def save_upload(self, file_storage, file_name: str) -> Path:
+    def save_upload(self, file_storage, file_name):
         destination = self.upload_dir / file_name
         file_storage.save(destination)
         return destination
 
-    def extract_text(self, file_path: Path) -> str:
+    def extract_text(self, file_path):
         suffix = file_path.suffix.lower()
 
         if suffix == ".pdf":
@@ -26,7 +24,7 @@ class DocumentService:
 
         raise ValueError(f"Unsupported file type: {suffix}")
 
-    def chunk_text(self, text: str) -> list[str]:
+    def chunk_text(self, text):
         words = text.split()
         if not words:
             return []
@@ -34,7 +32,7 @@ class DocumentService:
         chunk_size = Config.CHUNK_SIZE
         overlap = Config.CHUNK_OVERLAP
 
-        chunks: list[str] = []
+        chunks = []
         start = 0
         while start < len(words):
             end = min(start + chunk_size, len(words))
@@ -49,7 +47,7 @@ class DocumentService:
 
         return chunks
 
-    def _extract_pdf_text(self, file_path: Path) -> str:
+    def _extract_pdf_text(self, file_path):
         reader = PdfReader(str(file_path))
         pages = [page.extract_text() or "" for page in reader.pages]
         joined = "\n".join(pages)

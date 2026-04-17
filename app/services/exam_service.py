@@ -1,14 +1,13 @@
 import random
 
-from app.services.rag_service import RagService
 from app.utils.text_utils import extract_keywords, split_sentences
 
 
 class ExamService:
-    def __init__(self, rag_service: RagService) -> None:
+    def __init__(self, rag_service):
         self.rag_service = rag_service
 
-    def generate_questions(self, topic: str, count: int) -> list[dict]:
+    def generate_questions(self, topic, count):
         prompt = topic.strip() if topic and topic.strip() else "core concepts"
         retrieved = self.rag_service.retrieve(prompt, top_k=max(6, count + 2))
 
@@ -24,7 +23,7 @@ class ExamService:
 
         random.seed(len(corpus) + count)
 
-        questions: list[dict] = []
+        questions = []
         for i in range(count):
             sentence = sentences[i % len(sentences)] if sentences else ""
             key = keywords[i % len(keywords)] if keywords else f"concept-{i + 1}"

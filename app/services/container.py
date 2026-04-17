@@ -8,23 +8,22 @@ from app.services.vector_store_service import VectorStoreService
 
 
 @lru_cache(maxsize=1)
-def get_document_service() -> DocumentService:
+def get_document_service():
 	return DocumentService()
 
 
 @lru_cache(maxsize=1)
-def get_embedding_service() -> EmbeddingService:
-	# MiniLM loading is expensive; defer until first embedding request.
+def get_embedding_service():
 	return EmbeddingService()
 
 
 @lru_cache(maxsize=1)
-def get_vector_store_service() -> VectorStoreService:
+def get_vector_store_service():
 	return VectorStoreService()
 
 
 @lru_cache(maxsize=1)
-def get_rag_service() -> RagService:
+def get_rag_service():
 	return RagService(
 		embedding_service=get_embedding_service(),
 		vector_store=get_vector_store_service(),
@@ -32,5 +31,5 @@ def get_rag_service() -> RagService:
 
 
 @lru_cache(maxsize=1)
-def get_exam_service() -> ExamService:
+def get_exam_service():
 	return ExamService(rag_service=get_rag_service())

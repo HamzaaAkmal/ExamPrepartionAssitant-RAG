@@ -1,10 +1,10 @@
 from flask import Flask, send_from_directory
 
 from app.config import Config
-from app.routes.api import api_bp
+from app.routes.api import register_api_routes
 
 
-def create_app() -> Flask:
+def create_app():
     Config.ensure_directories()
 
     app = Flask(
@@ -20,11 +20,11 @@ def create_app() -> Flask:
 
     # Keep routing simple for a static single-page frontend.
     @app.get("/<path:path>")
-    def static_proxy(path: str):
+    def static_proxy(path):
         target = Config.FRONTEND_DIR / path
         if target.exists() and target.is_file():
             return send_from_directory(app.static_folder, path)
         return send_from_directory(app.static_folder, "index.html")
 
-    app.register_blueprint(api_bp)
+    register_api_routes(app)
     return app

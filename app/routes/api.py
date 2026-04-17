@@ -1,114 +1,125 @@
-from flask import Blueprint, jsonify, request
-
+from flask import jsonify, request
 from app.config import Config
-from app.services.container import (
-    get_document_service,
-    get_embedding_service,
-    get_exam_service,
-    get_rag_service,
-    get_vector_store_service,
-)
+from app.services.container import get_document_service, get_embedding_service, get_exam_service, get_rag_service, get_vector_store_service
 from app.utils.file_utils import allowed_file, safe_filename
 
-api_bp = Blueprint("api", __name__, url_prefix="/api")
+def register_api_routes(app):
+    @app.route("/api/health", methods=["GET"])
+    def health():
+        return jsonify({
+            "status": "200",
+            "local_models": {
+                "embedding": Config.EMBEDDING_MODEL_NAME
+            }
+        })
 
+    @app.route("/api/stats", methods=["GET"])
+    def stats():
+        vs = get_vector_store_service()
+        return jsonify(vs.stats())
 
-@api_bp.get("/health")
-def health():
-    return jsonify({"status": "ok", "local_models": {"embedding": Config.EMBEDDING_MODEL_NAME}})
+    @app.route("/api/upload", methods=["POST"])
+    def upload_documents():
+        doc_service = get_document_service()
+        emb_service = get_embedding_service()
+        vs_service = get_vector_store_service()
 
+        files = request.files.getlist("files")
 
-@api_bp.get("/stats")
-def stats():
-    vector_store_service = get_vector_store_service()
-    return jsonify(vector_store_service.stats())
+        if not files:
+            return jsonify({"Oops": "please give at least one file bro"}), 400
 
+        uploaded = []
+        all_chunks = []
+        all_metadata = []
 
-@api_bp.post("/upload")
-def upload_documents():
-    document_service = get_document_service()
-    embedding_service = get_embedding_service()
-    vector_store_service = get_vector_store_service()
+        for f in files:
+            name = f.filename
 
-    files = request.files.getlist("files")
-    if not files:
-        return jsonify({"error": "No files provided. Use form field name 'files'."}), 400
+            if not name:
+                continue
 
-    uploaded = []
-    all_chunks: list[str] = []
-    all_metadata: list[dict] = []
+            if not allowed_file(name, Config.ALLOWED_EXTENSIONS):
+                return jsonify({"Oops": "please upload only pdf, md or txt file not any other file" + name}), 400
 
-    for file_storage in files:
-        original_name = file_storage.filename or ""
-        if not original_name:
-            continue
+            clean = safe_filename(name)
 
-        if not allowed_file(original_name, Config.ALLOWED_EXTENSIONS):
-            return jsonify({"error": f"Unsupported file type in: {original_name}"}), 400
+            path = doc_service.save_upload(f, clean)
+            text = doc_service.extract_text(path)
+            chunks = doc_service.chunk_text(text)
 
-        clean_name = safe_filename(original_name)
-        saved_path = document_service.save_upload(file_storage, clean_name)
-        extracted_text = document_service.extract_text(saved_path)
-        chunks = document_service.chunk_text(extracted_text)
+            if not chunks:
+                continue
 
-        if not chunks:
-            continue
+            i = 0
+            for c in chunks:
+                all_chunks.append(c)
 
-        for idx, chunk in enumerate(chunks):
-            all_chunks.append(chunk)
-            all_metadata.append(
-                {
-                    "file_name": clean_name,
-                    "chunk_id": idx,
-                    "text": chunk,
-                    "source_path": str(saved_path),
+                meta = {
+                    "file_name": clean,
+                    "chunk_id": i,
+                    "text": c,
+                    "source_path": str(path)
                 }
-            )
 
-        uploaded.append({"file": clean_name, "chunks": len(chunks)})
+                all_metadata.append(meta)
 
-    if not all_chunks:
-        return jsonify({"error": "No processable content found in uploaded files."}), 400
+                i += 1
 
-    embeddings = embedding_service.embed_texts(all_chunks)
-    added = vector_store_service.add(embeddings, all_metadata)
+            uploaded.append({
+                "file": clean,
+                "chunks": len(chunks)
+            })
 
-    return jsonify(
-        {
-            "message": "Documents indexed successfully.",
+        if not all_chunks:
+            return jsonify({"Oops": "please upload good file which can be processed"}), 400
+
+        embeddings = emb_service.embed_texts(all_chunks)
+        added = vs_service.add(embeddings, all_metadata)
+
+        return jsonify({
+            "message": "uploaded",
             "uploaded": uploaded,
             "chunks_added": added,
-            "stats": vector_store_service.stats(),
-        }
-    )
+            "stats": vs_service.stats()
+        })
 
+    @app.route("/api/ask", methods=["POST"])
+    def ask_question():
+        rag = get_rag_service()
 
-@api_bp.post("/ask")
-def ask_question():
-    rag_service = get_rag_service()
+        data = request.get_json(silent=True) or {}
 
-    payload = request.get_json(silent=True) or {}
-    question = (payload.get("question") or "").strip()
-    top_k = int(payload.get("top_k") or Config.DEFAULT_TOP_K)
+        question = data.get("question", "").strip()
+        top_k = data.get("top_k", Config.DEFAULT_TOP_K)
 
-    if not question:
-        return jsonify({"error": "Question is required."}), 400
+        if question == "":
+            return jsonify({"Oops": "question missing"}), 400
 
-    answer = rag_service.answer_question(question, top_k=top_k)
-    return jsonify(answer)
+        answer = rag.answer_question(question, top_k=int(top_k))
 
+        return jsonify(answer)
 
-@api_bp.post("/generate-exam")
-def generate_exam():
-    exam_service = get_exam_service()
+    @app.route("/api/generate-exam", methods=["POST"])
+    def generate_exam():
+        exam = get_exam_service()
 
-    payload = request.get_json(silent=True) or {}
-    topic = (payload.get("topic") or "").strip()
-    num_questions = int(payload.get("num_questions") or 5)
-    num_questions = max(1, min(num_questions, 20))
+        data = request.get_json(silent=True) or {}
 
-    questions = exam_service.generate_questions(topic=topic, count=num_questions)
-    if not questions:
-        return jsonify({"error": "No indexed content available. Upload study material first."}), 400
+        topic = data.get("topic", "").strip()
+        num = int(data.get("num_questions", 5))
 
-    return jsonify({"topic": topic or "General Revision", "questions": questions})
+        if num < 1:
+            num = 1
+        if num > 20:
+            num = 20
+
+        questions = exam.generate_questions(topic=topic, count=num)
+
+        if not questions:
+            return jsonify({"Oops": "no content provided, upload first"}), 400
+
+        return jsonify({
+            "topic": topic if topic else "General",
+            "questions": questions
+        })

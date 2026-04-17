@@ -38,6 +38,10 @@ function renderStats(stats) {
 }
 
 async function checkHealth() {
+  if (!els.healthBadge) {
+    return;
+  }
+
   try {
     const res = await fetch("/api/health");
     const data = await res.json();
