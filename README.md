@@ -1,4 +1,5 @@
 # Smart Learning and Exam Prep Assistant (Local RAG)
+# BSDS
 
 A modular local Retrieval-Augmented Generation (RAG) application built with Flask and a static frontend. The project indexes uploaded study material and supports both contextual Q&A and exam-style question generation without external AI API calls.
 
